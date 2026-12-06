@@ -37,13 +37,20 @@ function noteId(value) {
 // READ: ambil ciphertext, lalu dekripsi untuk ditampilkan.
 app.get('/api/notes', async (req, res, next) => {
   try {
-    const [rows] = await db.execute('SELECT * FROM notes ORDER BY id DESC');
+    const [rows] = await db.execute(`
+      SELECT id, title, content,
+             UNIX_TIMESTAMP(created_at) AS created_at,
+             UNIX_TIMESTAMP(updated_at) AS updated_at
+      FROM notes ORDER BY id DESC
+    `);
     res.json(rows.map(row => ({
       id: row.id,
       title: decrypt(row.title, key),
       content: decrypt(row.content, key),
       encryptedTitle: row.title,
-      encryptedContent: row.content
+      encryptedContent: row.content,
+      createdAt: row.created_at == null ? null : new Date(Number(row.created_at) * 1000).toISOString(),
+      updatedAt: row.updated_at == null ? null : new Date(Number(row.updated_at) * 1000).toISOString()
     })));
   } catch (error) { next(error); }
 });
@@ -66,7 +73,7 @@ app.put('/api/notes/:id', async (req, res, next) => {
     const id = noteId(req.params.id);
     const { title, content } = readNote(req.body);
     const [result] = await db.execute(
-      'UPDATE notes SET title = ?, content = ? WHERE id = ?',
+      'UPDATE notes SET title = ?, content = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
       [encrypt(title, key), encrypt(content, key), id]
     );
     if (!result.affectedRows) return res.status(404).json({ message: 'Catatan tidak ditemukan.' });
