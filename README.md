@@ -50,11 +50,12 @@ database/  # File SQL
 
 - Jika konfigurasi `.env` diubah, pastikan `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, dan `DB_PASSWORD` sesuai dengan konfigurasi MySQL. Restart aplikasi setelah perubahan.
 - Perubahan `MYSQL_ROOT_PASSWORD`, `DB_NAME`, `DB_USER`, atau `DB_PASSWORD` tidak otomatis memperbarui MySQL Docker yang sudah diinisialisasi. Sesuaikan konfigurasi MySQL secara manual atau reset database jika data tidak diperlukan.
-- Jika `ENCRYPTION_KEY` diubah, data lama tidak dapat didekripsi dengan benar. Untuk mereset database Docker, jalankan perintah berikut, lalu restart aplikasi:
+- Jika `ENCRYPTION_KEY` diubah, data lama tidak dapat
+  didekripsi dengan benar. Hapus seluruh catatan dengan
+  menjalankan query berikut pada MySQL:
 
-  ```bash
-  docker compose down -v
-  docker compose up -d
+  ```sql
+  TRUNCATE TABLE notes;
   ```
 
   **Perhatian:** Perintah tersebut menghapus seluruh data MySQL pada volume project. Untuk MySQL standalone, hapus data catatan dengan `TRUNCATE TABLE notes;` pada database yang sesuai jika hanya ingin mereset catatan.
