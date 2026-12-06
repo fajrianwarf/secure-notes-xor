@@ -119,6 +119,7 @@ async function loadNotes(notify = true) {
       card.querySelector('.encrypted-content').textContent = note.encryptedContent;
       displayTime(card.querySelector('.created-at'), note.createdAt);
       displayTime(card.querySelector('.updated-at'), note.updatedAt);
+      card.querySelector('.open-decryption').addEventListener('click', () => openDecryption(note));
       card.querySelector('.edit').addEventListener('click', () => editNote(note));
       card.querySelector('.delete').addEventListener('click', () => deleteNote(note));
       list.append(card);
@@ -165,3 +166,128 @@ cancel.addEventListener('click', resetForm);
 contentInput.addEventListener('input', updateCounter);
 refresh.addEventListener('click', refreshNotes);
 refreshNotes();
+
+// Visualisasi ini hanya untuk demo. CRUD tetap melakukan XOR di backend.
+const demo = document.querySelector('#decryption-dialog');
+const demoBody = document.querySelector('#demo-body');
+const demoStatus = document.querySelector('#demo-status');
+const pageSize = 16;
+let demoNote, demoKey, demoPage = 0, demoData;
+let demoRequest = 0;
+const hex = value => value.toString(16).padStart(2, '0').toUpperCase();
+const binary = value => value.toString(2).padStart(8, '0');
+
+function getDecryptionSteps(ciphertext, key) {
+  if (!/^(?:[0-9a-f]{2})*$/i.test(ciphertext)) throw new Error('Ciphertext tidak valid.');
+  const cipher = Uint8Array.from(ciphertext.match(/../g) || [], value => parseInt(value, 16));
+  const keyBytes = new TextEncoder().encode(key);
+  if (!keyBytes.length) throw new Error('Key tidak boleh kosong.');
+  const stream = cipher.map((_, i) => keyBytes[i % keyBytes.length]);
+  const result = cipher.map((byte, i) => byte ^ stream[i]);
+  const plaintext = new TextDecoder('utf-8', { ignoreBOM: true }).decode(result);
+  const characters = [];
+  // Petakan karakter ke posisi byte UTF-8. Byte lanjutan diberi penanda.
+  try {
+    new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(result);
+    for (const char of plaintext) {
+      const size = new TextEncoder().encode(char).length;
+      characters.push(char === ' ' ? '␣' : char === '\n' ? '\\n' : char === '\t' ? '\\t' : char === '\r' ? '\\r' : char);
+      for (let i = 1; i < size; i++) characters.push('↳');
+    }
+  } catch {
+    // Key yang salah dapat menghasilkan byte yang bukan UTF-8 valid.
+    characters.push(...Array(result.length).fill('—'));
+  }
+  return { cipher, stream, result, plaintext, characters };
+}
+
+function byteCell(byte, type, cipherByte) {
+  const cell = document.createElement('td');
+  cell.className = `demo-byte ${type}`;
+  const value = document.createElement('strong');
+  value.textContent = hex(byte);
+  const bits = document.createElement('span');
+  bits.className = 'byte-bits';
+  const inputBits = cipherByte === undefined ? '' : binary(cipherByte);
+  for (const [i, bit] of [...binary(byte)].entries()) {
+    const digit = document.createElement('span');
+    digit.textContent = bit;
+    if (inputBits) digit.className = bit === inputBits[i] ? 'bit unchanged' : 'bit changed';
+    bits.append(digit);
+  }
+  cell.append(value, bits);
+  return cell;
+}
+
+function renderDemoPage() {
+  const { cipher, stream, result, characters } = demoData;
+  const start = demoPage * pageSize;
+  const end = Math.min(start + pageSize, cipher.length);
+  const rows = document.querySelector('#demo-rows');
+  rows.replaceChildren();
+  for (let i = start; i < end; i++) {
+    const row = document.createElement('tr');
+    const index = document.createElement('td');
+    index.textContent = i + 1;
+    const character = document.createElement('td');
+    character.className = 'demo-character';
+    character.textContent = characters[i] || '—';
+    row.append(index, byteCell(cipher[i], 'cipher-byte'), byteCell(stream[i], 'key-byte'), byteCell(result[i], 'result-byte', cipher[i]), character);
+    rows.append(row);
+  }
+  document.querySelector('#demo-page-info').textContent = cipher.length ? `Byte ${start + 1}–${end} dari ${cipher.length}` : 'Tidak ada byte';
+  document.querySelector('#demo-prev').disabled = demoPage === 0;
+  document.querySelector('#demo-next').disabled = end >= cipher.length;
+}
+
+function selectDemoField(field) {
+  demoPage = 0;
+  const ciphertext = field === 'title' ? demoNote.encryptedTitle : demoNote.encryptedContent;
+  demoData = getDecryptionSteps(ciphertext, demoKey);
+  document.querySelector('#demo-title').setAttribute('aria-pressed', String(field === 'title'));
+  document.querySelector('#demo-content').setAttribute('aria-pressed', String(field === 'content'));
+  document.querySelector('#demo-cipher').textContent = Array.from(demoData.cipher, hex).join(' ');
+  document.querySelector('#demo-stream').textContent = Array.from(demoData.stream, hex).join(' ');
+  document.querySelector('#demo-plain').textContent = demoData.plaintext;
+  renderDemoPage();
+}
+
+async function openDecryption(note) {
+  const requestId = ++demoRequest;
+  demoNote = note;
+  demoKey = null;
+  document.querySelector('#demo-note').textContent = `Catatan #${note.id} · ${note.title}`;
+  demoStatus.textContent = 'Memuat key...';
+  demoStatus.hidden = false;
+  demoBody.hidden = true;
+  demo.showModal();
+  try {
+    const data = await request('/api/demo/key', { cache: 'no-store' });
+    if (requestId !== demoRequest || !demo.open) return;
+    demoKey = data.key;
+    if (typeof demoKey !== 'string' || !demoKey) throw new Error('Key tidak tersedia.');
+    document.querySelector('#demo-key').textContent = demoKey;
+    selectDemoField('title');
+    demoStatus.hidden = true;
+    demoBody.hidden = false;
+  } catch (error) {
+    if (requestId !== demoRequest || !demo.open) return;
+    demoStatus.textContent = 'Gagal memuat simulasi. Tutup dan coba lagi.';
+    showToast('Gagal memuat dekripsi', error.message, 'error');
+  }
+}
+
+document.querySelector('#close-demo').addEventListener('click', () => demo.close());
+demo.addEventListener('close', () => {
+  demoRequest++;
+  demoKey = null;
+  demoData = null;
+  demoNote = null;
+  for (const id of ['demo-key', 'demo-cipher', 'demo-stream', 'demo-plain', 'demo-rows']) {
+    document.getElementById(id).replaceChildren();
+  }
+});
+document.querySelector('#demo-title').addEventListener('click', () => selectDemoField('title'));
+document.querySelector('#demo-content').addEventListener('click', () => selectDemoField('content'));
+document.querySelector('#demo-prev').addEventListener('click', () => { if (demoPage > 0) { demoPage--; renderDemoPage(); } });
+document.querySelector('#demo-next').addEventListener('click', () => { if ((demoPage + 1) * pageSize < demoData.cipher.length) { demoPage++; renderDemoPage(); } });

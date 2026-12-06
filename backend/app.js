@@ -55,6 +55,12 @@ app.get('/api/notes', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+// Khusus demo lokal: tampilkan key hanya saat panel dekripsi dibuka.
+app.get('/api/demo/key', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ key });
+});
+
 // CREATE: enkripsi sebelum INSERT
 app.post('/api/notes', async (req, res, next) => {
   try {

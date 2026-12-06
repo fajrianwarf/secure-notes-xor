@@ -42,7 +42,6 @@
         <div id="notes" aria-busy="true"><div class="empty">Memuat catatan...</div></div>
       </section>
     </div>
-    <footer>Demo pembelajaran lokal <span>·</span> Repeating-key XOR bukan untuk data sensitif nyata.</footer>
   </main>
   <template id="note-template">
     <article class="panel note-card">
@@ -54,12 +53,44 @@
         <div class="cipher-field"><span>JUDUL · HEX</span><code class="encrypted-title"></code></div>
         <div class="cipher-field"><span>ISI · HEX</span><code class="encrypted-content"></code></div>
       </details>
+      <button type="button" class="secondary open-decryption">Lihat proses dekripsi <span aria-hidden="true">→</span></button>
       <div class="note-footer">
         <div class="timestamps"><div><span>Dibuat</span><time class="created-at"></time></div><div><span>Terakhir diedit</span><time class="updated-at"></time></div></div>
         <div class="note-actions"><button type="button" class="edit secondary">Edit</button><button type="button" class="delete danger">Hapus</button></div>
       </div>
     </article>
   </template>
+  <dialog id="decryption-dialog" aria-labelledby="decryption-heading">
+    <div class="demo-header">
+      <div><div class="section-kicker">SIMULASI STREAM XOR</div><h2 id="decryption-heading">Proses dekripsi</h2><p id="demo-note" class="muted"></p></div>
+      <button id="close-demo" class="secondary" type="button" aria-label="Tutup simulasi">×</button>
+    </div>
+    <div id="demo-status" role="status">Memuat key...</div>
+    <div id="demo-body" hidden>
+      <div class="demo-key"><span>SECRET KEY (UTF-8)</span><code id="demo-key"></code><small>Key sengaja ditampilkan untuk demo lokal.</small></div>
+      <div class="demo-tabs" aria-label="Data yang didekripsi">
+        <button type="button" id="demo-title" aria-pressed="true">Judul</button>
+        <button type="button" id="demo-content" aria-pressed="false">Isi catatan</button>
+      </div>
+      <div class="demo-flow">
+        <div class="demo-cipher"><span>Ciphertext · HEX</span><code id="demo-cipher"></code></div>
+        <span class="flow-operator" aria-hidden="true">⊕</span>
+        <div class="demo-keystream"><span>Keystream · HEX</span><code id="demo-stream"></code></div>
+        <span class="flow-operator" aria-hidden="true">=</span>
+        <div class="demo-plain"><span>Plaintext · UTF-8</span><code id="demo-plain"></code></div>
+      </div>
+      <p class="demo-explanation">Setiap byte ciphertext di-XOR dengan byte key yang berulang: <strong>P[i] = C[i] ⊕ K[i % panjang key]</strong>.</p>
+      <div class="demo-legend"><span><i class="bit changed"></i> Bit berubah (key bit 1)</span><span><i class="bit unchanged"></i> Bit tetap (key bit 0)</span></div>
+      <div class="demo-table-wrap" tabindex="0" aria-label="Tabel proses XOR per byte">
+        <table class="demo-table">
+          <thead><tr><th scope="col">Byte</th><th scope="col">Ciphertext</th><th scope="col">Key</th><th scope="col">Hasil XOR</th><th scope="col">Karakter</th></tr></thead>
+          <tbody id="demo-rows"></tbody>
+        </table>
+      </div>
+      <div class="demo-pagination"><span id="demo-page-info" aria-live="polite"></span><div><button type="button" class="secondary" id="demo-prev">Sebelumnya</button><button type="button" class="secondary" id="demo-next">Berikutnya</button></div></div>
+      <p class="demo-footnote">XOR bekerja per byte, bukan per karakter. Karakter UTF-8 seperti emoji dapat terdiri dari beberapa byte. Merah/hijau menunjukkan perubahan bit, bukan kesalahan atau keberhasilan dekripsi.</p>
+    </div>
+  </dialog>
   <div id="toasts" class="toasts" aria-label="Notifikasi"></div>
 </body>
 </html>
